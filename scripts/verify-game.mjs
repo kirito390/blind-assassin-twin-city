@@ -68,16 +68,22 @@ const port = server.address().port;
 // prefer the playwright-bundled browser; fall back to system chrome (CHROMIUM_PATH overrides)
 const CANDIDATES = [
   process.env.CHROMIUM_PATH,
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
   "/opt/gchrome/opt/google/chrome/chrome",
   "/usr/bin/chromium-browser",
   "/usr/bin/google-chrome",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 ].filter(Boolean);
+const launchArgs = ["--no-sandbox", "--disable-gpu-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 let browser;
-for (const exe of [null, ...CANDIDATES]) {
+for (const exe of [...CANDIDATES, null]) {
   try {
     browser = await chromium.launch(exe
-      ? { executablePath: exe, args: ["--no-sandbox", "--disable-gpu-sandbox", "--use-gl=angle", "--use-angle=swiftshader"] }
-      : {});
+      ? { executablePath: exe, args: launchArgs }
+      : { args: launchArgs });
     break;
   } catch { /* try the next one */ }
 }
@@ -174,11 +180,13 @@ switch (shot.kind) {
   default:
     fail(`unexpected canvas check result: ${JSON.stringify(shot)}`);
 }
+await page.evaluate(() => { window.__BA_GAME__?.pauseLoop?.(); });
 await page.screenshot({ path: join(SHOTS, "01-title.png") });
 
 // 2) Enter playing
 await page.keyboard.press("Space");
-await page.waitForTimeout(400);
+await page.evaluate(() => { window.__BA_GAME__?.pauseLoop?.(); window.__BA_TEST__?.stepFrames?.(2); });
+await page.waitForTimeout(100);
 
 // 3) Direction assertions: pressing W must move forward (moving in the z-decreasing direction), pressing D must move right (x increasing)
 async function playerPos() {
@@ -188,6 +196,13 @@ async function deltaAfter(key, axis, threshold, timeoutMs = 6000) {
   const before = await playerPos();
   if (!before) return null;
   await page.keyboard.down(key);
+  if (await page.evaluate(() => typeof window.__BA_TEST__?.stepFrames === "function")) {
+    await page.evaluate(() => window.__BA_TEST__.stepFrames(20));
+    await page.keyboard.up(key);
+    await page.evaluate(() => window.__BA_TEST__.stepFrames(2));
+    const after = await playerPos();
+    return after ? { dx: after.x - before.x, dz: after.z - before.z } : null;
+  }
   let after = before;
   const t0 = Date.now();
   while (Date.now() - t0 < timeoutMs) {
@@ -213,7 +228,8 @@ if (probe) {
 // 4) Gameplay screenshot + Esc pause + restart
 await page.screenshot({ path: join(SHOTS, "02-gameplay.png") });
 await page.keyboard.press("Escape");
-await page.waitForTimeout(300);
+await page.evaluate(() => { window.__BA_GAME__?.pauseLoop?.(); window.__BA_TEST__?.stepFrames?.(1); });
+await page.waitForTimeout(100);
 await page.screenshot({ path: join(SHOTS, "03-paused.png") });
 
 // 5) Zero console errors

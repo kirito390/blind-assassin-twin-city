@@ -769,6 +769,8 @@ export class BlindAssassinGame {
 
   startNewGame(): void {
     this.ensureAudio();
+    this.input.clearActions();
+    this.input.ignoreUntilRelease("Space");
     this.save = makeNewSave();
     this.applySaveToState(this.save, true);
     if (this.fsm.state !== "title") {
@@ -790,7 +792,10 @@ export class BlindAssassinGame {
     this.cameraDist = CONFIG.camera.distNormal;
     this.hurtCd = 2.0;
     this.saveGame();
-    this.hud.toast("按 WASD 移动 · Shift 疾跑冲墙攀爬 · Space 跳跃 · Q 翻页换相 · V 灵视 · E 互动/刺杀", "gold");
+    const touchUi = this.hud.root.classList.contains("is-touch");
+    this.hud.toast(touchUi
+      ? "左下摇杆移动 · 右侧按钮跳翻/攻击/互动/换相/治疗 · 点底部道具格切换工具"
+      : "按 WASD 移动 · Shift 疾跑冲墙攀爬 · Space 跳跃 · Q 翻页换相 · V 灵视 · E 互动/刺杀", "gold");
     this.audio.setMood("earth");
   }
 
@@ -802,6 +807,8 @@ export class BlindAssassinGame {
       return false;
     }
     this.ensureAudio();
+    this.input.clearActions();
+    this.input.ignoreUntilRelease("Space");
     this.save = { ...makeNewSave(), ...raw };
     if (!Number.isFinite(this.save.x) || !Number.isFinite(this.save.y) || !Number.isFinite(this.save.z)) {
       this.save.x = EARTH_LM.spawn.x; this.save.z = EARTH_LM.spawn.z; this.save.y = 2; this.save.world = 0;
@@ -882,6 +889,9 @@ export class BlindAssassinGame {
   }
 
   respawn(): void {
+    this.input.clearActions();
+    this.input.ignoreUntilRelease("Space");
+    this.input.ignoreUntilRelease("KeyR");
     if (this.fsm.state === "gameover") {
       this.fsm.transition("playing");
     } else if (this.fsm.state === "paused" || this.fsm.state === "victory") {
@@ -2426,7 +2436,7 @@ export class BlindAssassinGame {
 
     for (const e of this.entities) {
       if (e.world !== this.activeWorld || e.state === "dead" || !this.isHostileKind(e)) continue;
-      const dx = e.x - px, dz = e.z - pz;
+      const dx = px - e.x, dz = pz - e.z; // vector enemy -> player
       const hd = Math.hypot(dx, dz);
       const dy = e.y - py; // positive if enemy is below us
       if (aerial) {
@@ -3436,6 +3446,8 @@ export class BlindAssassinGame {
   // -------------------------------------------------------------------------
   private render(realDt: number): void {
     if (this.disposed) return;
+    // Title screen has a full-bleed opaque key-art background: render once to warm GL & set readiness, then stop redrawing under it.
+    if (this.fsm.state === "title" && this.readyFlag) return;
     const dt = Math.min(0.1, Math.max(0.001, realDt || 1 / 60));
     this.fpsSmooth = this.fpsSmooth * 0.92 + (1 / dt) * 0.08;
 
@@ -3851,7 +3863,7 @@ export class BlindAssassinGame {
       compassMarkers,
       mapEntities,
       mapViewpoints,
-      waypoint: wp,
+      waypoint: this.customWaypoint ? { x: this.customWaypoint.x, z: this.customWaypoint.z, world: this.customWaypoint.world } : null,
       questChapterLabel: `第 ${ch.numeral} 幕 · ${ch.title}`,
       questChapterTitle: ch.title,
       questStageTitle: this.save.mainDone ? "主线已毕 · 自由书写结局" : st.title,

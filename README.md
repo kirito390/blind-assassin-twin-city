@@ -202,12 +202,12 @@ npm run verify:perf
 
 ### 子路径部署原理与自动发布
 
-模板 `src/main.tsx` 使用不带 `basename` 的 `BrowserRouter`，`src/App.tsx` 只匹配 `path="/"`。为了**不修改任何模板源文件**又能让游戏在 `https://kirito390.github.io/blind-assassin-twin-city/` 子路径下正常渲染，本项目提供了独立的 Pages 构建配置 `vite.pages.config.ts`：
+`src/main.tsx` 使用 `HashRouter`，`src/App.tsx` 使用 `<Route path="*" element={<Home />} />` 兜底，因此所有内部与分享链接均走 `/#/` 哈希路由，天然兼容 `https://kirito390.github.io/blind-assassin-twin-city/` 子路径，未知 hash 路由也不会白屏：
 
-- 构建内存中把 `src/App.tsx` 的 `<Route path="/"` 转为 `<Route path="*"`（**磁盘上的源码零改动**，本地 `npm run dev` / `npm run build` 行为完全不变）；
-- `base: './'` 相对资源路径保证 `./assets/...` 与 `./art/...` 在 Pages 子路径下正确加载；
-- 输出到独立目录 `dist-pages/`（已加入 `.gitignore`），不触碰 `dist/` 与 `.game-build-files.json`。
+- `vite.config.ts` 使用 `base: './'`，保证 `./assets/...`、`./art/...` 在 Pages 子路径下正确加载，并将 `three` / `react` 拆分为独立 vendor 包；
+- `npm run build`（含 `tsc -b` 类型检查）与 `npm run build:pages` 现在输出**完全相同的 `dist/` 目录**，不再存在本地测试构建与线上构建不一致的问题；
+- `scripts/prepare-pages-dist.mjs` 在 `dist/` 中生成 `.nojekyll` 与带 `<base href="/blind-assassin-twin-city/">` 的 `404.html`，使任意层级未知子路径即使命中 Pages 404 回退也不会因相对资源路径而白屏。
 
-发布方式：
-1. **本地手动构建**：`npm run build:pages` 生成 `dist-pages/`，将其中文件推送到 `gh-pages` 分支根目录（附带 `.nojekyll` 与 `404.html` 副本）。
-2. **自动持续部署**：`.github/workflows/deploy-pages.yml` 已配置为在 `main` 分支每次推送（或手动触发 workflow）时自动安装依赖、执行 `npm run build:pages` 并更新 `gh-pages` 分支；仓库 GitHub Pages 设置为从 `gh-pages` 分支 `/ (root)` 提供静态站点。
+验证与发布方式：
+1. **本地验证**：`npm run verify` 执行项目自测（已补齐 Windows / macOS / Linux Chrome 查找路径与 `--enable-unsafe-swiftshader`）；`npm run verify:pages` 在与线上一致的 `/blind-assassin-twin-city/` 子路径下对**真实 `dist/` 产物**执行子路径/404 回退、未知 hash 路由、背刺方向（背后可杀、正面不触发）、Space 开局不跳起，以及四档手机横竖屏零重叠与触屏治疗/换相按键回归测试。加 `USE_HARDWARE_GPU=1` 可在真实硬件 GPU 窗口下运行。
+2. **自动持续部署**：`.github/workflows/deploy-pages.yml` 在 `main` 分支推送（或手动触发）时，依次执行 `npm ci`、`npm run build`、`npm run verify:pages`；全部测试通过后，在同一个 `gh-pages` 提交之上做**非强制（fast-forward）推送**更新线上分支，确保上线文件与通过测试的 `dist/` 完全一致。仓库 GitHub Pages 继续从 `gh-pages` 分支 `/ (root)` 提供静态站点。

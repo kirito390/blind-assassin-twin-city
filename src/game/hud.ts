@@ -198,6 +198,7 @@ export class HudManager {
   // Minimap draw throttle & compass
   private mmAcc = 0;
   private frameCounter = 0;
+  private isTouchMode = false;
 
   constructor(root: HTMLElement, cb: HudCallbacks) {
     this.root = root;
@@ -352,9 +353,12 @@ export class HudManager {
             <button data-tk="Space">跳/翻</button>
             <button data-tk="ShiftLeft" data-thold="1">疾跑</button>
             <button data-tk="MouseLeft">攻击</button>
-            <button data-tk="KeyE">E</button>
+            <button data-tk="KeyE">互动</button>
             <button data-tk="KeyQ">换相</button>
             <button data-tk="KeyV">灵视</button>
+            <button data-tk="KeyK">防反</button>
+            <button data-tk="KeyG">治疗</button>
+            <button data-tk="KeyR">背尸</button>
           </div>
         </div>
       </section>
@@ -401,6 +405,10 @@ export class HudManager {
   private setupTouch(): void {
     const isTouch = ("ontouchstart" in window) || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     if (!isTouch) return;
+    this.isTouchMode = true;
+    this.root.classList.add("is-touch");
+    const subhints = this.root.querySelector(".tool-subhints") as HTMLElement | null;
+    if (subhints) subhints.textContent = "点底部道具格切换工具（可用攻击键使用）· 右侧按钮跳翻/疾跑/攻击/互动/换相/灵视/防反/治疗/背尸";
     const tc = this.root.querySelector("#ba-touch-controls") as HTMLElement;
     tc.classList.add("enabled");
     const zone = this.root.querySelector("#ba-joy-zone") as HTMLElement;
@@ -796,6 +804,7 @@ export class HudManager {
         <button class="mc-close" data-act="close-modal">✕ 返回</button>
         <div class="mc-kicker">织梭与袖刃的技艺</div>
         <h2 class="mc-title">双相世界操作与机制指南</h2>
+        ${this.isTouchMode ? `<div class="touch-help-banner"><b>触屏操作：</b>左下摇杆移动；右侧九键为跳翻 / 疾跑 / 攻击 / 互动 / 换相 / 灵视 / 防反 / 治疗 / 背尸；底部五个道具格可点选后按「攻击」使用；右上按钮可打开图鉴、技能、地图、帮助与暂停。</div>` : ""}
         <div class="help-grid">
           <div class="help-col">
             <h3>基础移动与镜头</h3>

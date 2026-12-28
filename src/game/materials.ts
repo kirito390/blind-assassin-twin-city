@@ -30,7 +30,7 @@ export class MaterialLibrary {
     const makePair = (key: string, size: number, drawAlbedo: (ctx: CanvasRenderingContext2D, s: number) => void, drawBump?: (ctx: CanvasRenderingContext2D, s: number) => void, srgb = true) => {
       const c = document.createElement("canvas");
       c.width = c.height = size;
-      const ctx = c.getContext("2d")!;
+      const ctx = c.getContext("2d", { willReadFrequently: true })!;
       drawAlbedo(ctx, size);
       const t = new THREE.CanvasTexture(c);
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -40,7 +40,7 @@ export class MaterialLibrary {
 
       const bc = document.createElement("canvas");
       bc.width = bc.height = size;
-      const bctx = bc.getContext("2d")!;
+      const bctx = bc.getContext("2d", { willReadFrequently: true })!;
       if (drawBump) drawBump(bctx, size);
       else bctx.drawImage(c, 0, 0);
       const bt = new THREE.CanvasTexture(bc);
@@ -227,7 +227,7 @@ export class MaterialLibrary {
     const winCanvas = document.createElement("canvas");
     winCanvas.width = winCanvas.height = 128;
     {
-      const c = winCanvas.getContext("2d")!;
+      const c = winCanvas.getContext("2d", { willReadFrequently: true })!;
       const grad = c.createLinearGradient(0, 0, 0, 128);
       grad.addColorStop(0, "#ffd994");
       grad.addColorStop(1, "#d98232");
@@ -292,7 +292,7 @@ export class MaterialLibrary {
     this.mats.playerCape = this.makeCapeMaterial();
     if (!this.glowTex) {
       const gc = document.createElement("canvas"); gc.width = gc.height = 64;
-      const gx = gc.getContext("2d")!;
+      const gx = gc.getContext("2d", { willReadFrequently: true })!;
       const gr = gx.createRadialGradient(32, 32, 1, 32, 32, 32);
       gr.addColorStop(0, "rgba(255,255,255,0.9)");
       gr.addColorStop(0.25, "rgba(255,255,255,0.35)");
@@ -355,7 +355,7 @@ export class MaterialLibrary {
     const windUniform = this.windUniform;
     const cc = document.createElement("canvas");
     cc.width = 128; cc.height = 256;
-    const cx2 = cc.getContext("2d")!;
+    const cx2 = cc.getContext("2d", { willReadFrequently: true })!;
     cx2.fillStyle = "#232942";
     cx2.fillRect(0, 0, 128, 256);
     cx2.strokeStyle = "rgba(255,255,255,0.045)";

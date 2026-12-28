@@ -26,6 +26,7 @@ export class Input {
 
   readonly actions = new Set<string>();
   private held = new Set<string>();
+  private ignoredUntilRelease = new Set<string>();
   private virtualHeld = new Set<string>();
   private vx = 0;
   private vz = 0;
@@ -55,12 +56,14 @@ export class Input {
       if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (t as HTMLInputElement).type === "text"))) return;
       if (["Space", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
       if (!e.repeat) {
+        if (this.ignoredUntilRelease.has(e.code)) return;
         this.held.add(e.code);
         this.actions.add(e.code);
         this.recompute();
       }
     });
     on<KeyboardEvent>(window, "keyup", (e) => {
+      this.ignoredUntilRelease.delete(e.code);
       this.held.delete(e.code);
       this.recompute();
     });
@@ -158,6 +161,13 @@ export class Input {
     this.actions.clear();
   }
 
+  ignoreUntilRelease(code: string): void {
+    this.ignoredUntilRelease.add(code);
+    this.held.delete(code);
+    this.actions.delete(code);
+    this.recompute();
+  }
+
   releaseKey(code: string): void {
     this.held.delete(code);
     this.virtualHeld.delete(code);
@@ -205,6 +215,7 @@ export class Input {
 
   private resetAll(): void {
     this.held.clear();
+    this.ignoredUntilRelease.clear();
     this.virtualHeld.clear();
     this.leftDown = this.rightDown = false;
     this.vx = this.vz = 0;
